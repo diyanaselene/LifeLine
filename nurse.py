@@ -4,8 +4,9 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
+from appointment_controller import AppointmentController
 from appointment_ui import APPOINTMENT_COLUMNS_BASIC, get_selected_tree_id, load_datetime_widget, populate_tree, set_combo_values
-from appointments import add_appointment, appointment_conflict_exists, get_appointment_by_id, search_filter_appointments, update_appointment
+from appointments import appointment_conflict_exists, get_appointment_by_id, search_filter_appointments, update_appointment
 from ui_helpers import COLORS, STATUS_OPTIONS, build_header, configure_columns
 from ui_helpers import parse_datetime
 from ui_widgets import DateTimeField
@@ -38,6 +39,7 @@ class NurseCreateAppointmentsTab(tk.Frame):
         self.app = app
         self.doctor_map: dict[str, int] = {}
         self.patient_map: dict[str, int] = {}
+        self.appointment_controller = AppointmentController()
 
         card = tk.Frame(self, bg=COLORS["surface"], highlightthickness=1, highlightbackground=COLORS["border"], padx=20, pady=20)
         card.pack(fill="x", anchor="n")
@@ -91,11 +93,7 @@ class NurseCreateAppointmentsTab(tk.Frame):
             return
 
         dt_text = appointment_dt.strftime("%Y-%m-%d %H:%M")
-        if appointment_conflict_exists(dt_text, doctor_name):
-            messagebox.showerror("Conflict", "That doctor already has an appointment at this date and time.")
-            return
-
-        add_appointment(
+        success, message = self.appointment_controller.create_appointment(
             appt_datetime=dt_text,
             doctor_name=doctor_name,
             patient_name=patient_name,
@@ -104,7 +102,12 @@ class NurseCreateAppointmentsTab(tk.Frame):
             status=status,
             actor_user=self.app.current_user,
         )
-        messagebox.showinfo("Success", f"Appointment created for {dt_text}.")
+
+        if not success:
+            messagebox.showerror("Conflict", message)
+            return
+
+        messagebox.showinfo("Success", message)
         self.dt_field.clear()
 
 
